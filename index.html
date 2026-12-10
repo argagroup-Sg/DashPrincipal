@@ -256,6 +256,65 @@
         font-size: 11px;
         padding: 8px 10px;
       }
+      .modalback {
+        position: fixed;
+        inset: 0;
+        background: #10263bb8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        z-index: 1000;
+      }
+      .modalbox {
+        width: min(560px, 100%);
+        max-height: 90vh;
+        overflow: auto;
+        background: white;
+        border-radius: 16px;
+        padding: 22px;
+        box-shadow: 0 20px 70px #0004;
+      }
+      .checkcell {
+        width: 34px;
+      }
+      .checkcell input {
+        width: 17px;
+        height: 17px;
+        accent-color: var(--blue);
+      }
+      .bulkbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 12px 0;
+      }
+      .filtergrid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(140px, 1fr));
+        gap: 10px;
+        margin: 12px 0;
+      }
+      .filtergrid label {
+        font-size: 11px;
+        font-weight: 800;
+        color: var(--muted);
+      }
+      .filtergrid input,
+      .filtergrid select {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        margin-top: 5px;
+      }
+      @media (max-width: 700px) {
+        .filtergrid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
       @media (max-width: 850px) {
         .grid {
           grid-template-columns: repeat(2, 1fr);
@@ -357,6 +416,7 @@
             <button class="tab active" data-tab="live">
               Personal en instalaciones</button
             ><button class="tab" data-tab="reports">Reportes y Excel</button
+            ><button class="tab" data-tab="numbering">Numeración</button
             ><button class="tab hidden" id="usersTab" data-tab="users">
               Usuarios
             </button>
@@ -370,10 +430,23 @@
           <p class="muted">
             Muestra las jornadas que todavía no tienen salida registrada.
           </p>
+          <div class="bulkbar">
+            <label
+              ><input type="checkbox" id="selectAllLive" /> Seleccionar todos
+              los visibles</label
+            >
+            <div class="actions">
+              <span class="muted" id="selectedCount">0 seleccionados</span
+              ><button class="btn dark" id="bulkCloseBtn" disabled>
+                Cerrar jornadas seleccionadas
+              </button>
+            </div>
+          </div>
           <div class="tablewrap">
             <table>
               <thead>
                 <tr>
+                  <th class="checkcell">Sel.</th>
                   <th>Cédula</th>
                   <th>Personal</th>
                   <th>Área</th>
@@ -384,44 +457,79 @@
               </thead>
               <tbody id="liveBody">
                 <tr>
-                  <td colspan="6">Cargando...</td>
+                  <td colspan="7">Cargando...</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </section>
-        <div
-          id="manualModal"
-          class="panel hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="manualTitle"
-        >
-          <h2 id="manualTitle">Registrar evento manual</h2>
-          <p id="manualPerson" class="muted"></p>
-          <form id="manualForm">
-            <input type="hidden" id="manualCedula" /><label class="muted"
-              >Evento</label
-            ><select class="field" id="manualEvent" required></select>
-            <div id="manualTypeWrap">
-              <label class="muted" id="manualTypeLabel">Tipo</label
-              ><select class="field" id="manualType"></select>
-            </div>
-            <label class="muted">Fecha y hora del evento (hora Ecuador)</label
-            ><input
-              class="field"
-              type="datetime-local"
-              id="manualDateTime"
-              required
-            />
-            <div class="actions">
-              <button class="btn" id="manualSave">Registrar evento</button
-              ><button class="btn secondary" type="button" id="manualCancel">
-                Cancelar
-              </button>
-            </div>
-          </form>
-          <div id="manualMsg" class="msg hidden"></div>
+        <div id="manualModal" class="modalback hidden" role="presentation">
+          <div
+            class="modalbox"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="manualTitle"
+          >
+            <h2 id="manualTitle">Registrar evento manual</h2>
+            <p id="manualPerson" class="muted"></p>
+            <form id="manualForm">
+              <input type="hidden" id="manualCedula" /><label class="muted"
+                >Evento</label
+              ><select class="field" id="manualEvent" required></select>
+              <div id="manualTypeWrap">
+                <label class="muted" id="manualTypeLabel">Tipo</label
+                ><select class="field" id="manualType"></select>
+              </div>
+              <label class="muted">Fecha y hora del evento (hora Ecuador)</label
+              ><input
+                class="field"
+                type="datetime-local"
+                id="manualDateTime"
+                required
+              />
+              <div class="actions">
+                <button class="btn" id="manualSave">Registrar evento</button
+                ><button class="btn secondary" type="button" id="manualCancel">
+                  Cancelar
+                </button>
+              </div>
+            </form>
+            <div id="manualMsg" class="msg hidden"></div>
+          </div>
+        </div>
+        <div id="bulkModal" class="modalback hidden" role="presentation">
+          <div
+            class="modalbox"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bulkTitle"
+          >
+            <h2 id="bulkTitle">Cierre masivo de jornadas</h2>
+            <p class="muted" id="bulkPeople"></p>
+            <form id="bulkForm">
+              <label class="muted"
+                >Fecha y hora común de salida (hora Ecuador)</label
+              ><input
+                class="field"
+                type="datetime-local"
+                id="bulkDateTime"
+                required
+              />
+              <p class="muted">
+                Cada jornada se validará individualmente. Las personas con
+                comida o permiso abierto no se cerrarán y aparecerán en el
+                resultado.
+              </p>
+              <div class="actions">
+                <button class="btn dark" id="bulkSave">Confirmar cierre</button
+                ><button class="btn secondary" type="button" id="bulkCancel">
+                  Cancelar
+                </button>
+              </div>
+            </form>
+            <div id="bulkMsg" class="msg hidden"></div>
+            <div id="bulkResults" class="muted"></div>
+          </div>
         </div>
         <section id="reportsSection" class="panel hidden">
           <h2>Consulta de asistencia</h2>
@@ -461,6 +569,66 @@
               <tbody id="reportBody">
                 <tr>
                   <td colspan="11">Seleccione un rango y consulte.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section id="numberingSection" class="panel hidden">
+          <h2>Historial de numeración</h2>
+          <p class="muted">
+            Registros ordenados del más reciente al más antiguo. Los filtros se
+            aplican sobre la fecha de asignación y los datos actuales del
+            usuario.
+          </p>
+          <div class="filtergrid">
+            <div><label>Desde</label><input type="date" id="numFrom" /></div>
+            <div><label>Hasta</label><input type="date" id="numTo" /></div>
+            <div>
+              <label>Número asignado</label
+              ><input id="numNumber" placeholder="Buscar número" />
+            </div>
+            <div>
+              <label>Estado</label
+              ><select id="numState">
+                <option value="">Todos</option>
+                <option value="Asignado">Asignado</option>
+                <option value="Devuelto">Devuelto</option>
+              </select>
+            </div>
+            <div>
+              <label>Cédula</label><input id="numCedula" placeholder="Cédula" />
+            </div>
+            <div>
+              <label>Nombre</label><input id="numName" placeholder="Nombre" />
+            </div>
+            <div>
+              <label>Área</label><input id="numArea" placeholder="Área" />
+            </div>
+            <div style="display: flex; align-items: end">
+              <button class="btn" id="numSearch">Buscar registros</button>
+            </div>
+          </div>
+          <div class="actions" style="margin: 10px 0">
+            <span id="numCount" class="muted"></span>
+          </div>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Fecha asignación</th>
+                  <th>Número asignado</th>
+                  <th>Estado</th>
+                  <th>Cédula</th>
+                  <th>Nombre</th>
+                  <th>Área</th>
+                  <th>Fecha devolución</th>
+                </tr>
+              </thead>
+              <tbody id="numberingBody">
+                <tr>
+                  <td colspan="8">Configure los filtros y consulte.</td>
                 </tr>
               </tbody>
             </table>
@@ -514,7 +682,6 @@
     <script>
       const SUPABASE_URL = "https://dffmmsmcwbzxxgdczzww.supabase.co"
       const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRmZm1tc21jd2J6eHhnZGN6end3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk1NTMwNzksImV4cCI6MjEwNTEyOTA3OX0.diGOnxMrG5nwK6XhXdLcj72tbEwKtiUd8VANpUFAA1Y";
- 
       const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: {
           persistSession: true,
@@ -524,7 +691,8 @@
       });
       let currentProfile = null,
         reportRows = [],
-        manualCatalogs = { comidas: [], permisos: [] };
+        manualCatalogs = { comidas: [], permisos: [] },
+        liveRows = [];
       const $ = (id) => document.getElementById(id);
       function showMsg(el, msg, error = false) {
         el.textContent = msg;
@@ -640,8 +808,9 @@
           $("sPermiso").textContent = d.con_permiso;
           $("sIngresos").textContent = d.jornadas_hoy;
           $("sSalidas").textContent = d.salidas_hoy;
+          liveRows = d.abiertos || [];
           $("liveBody").innerHTML =
-            (d.abiertos || [])
+            liveRows
               .map((x) => {
                 const state = String(x.estado_actual);
                 const openMeal = state.startsWith("COMIDA");
@@ -655,10 +824,10 @@
                   openMeal || openPerm
                     ? ""
                     : `<button class="btn dark" data-manual="SALIDA" data-cedula="${esc(x.cedula)}" data-nombre="${esc(x.nombres_apellidos)}">Registrar salida</button>`;
-                return `<tr><td>${esc(x.cedula)}</td><td>${esc(x.nombres_apellidos)}</td><td>${esc(x.area || "—")}</td><td>${esc(fmt(x.fecha_ingreso))}</td><td><span class="tag ${openMeal ? "orange" : openPerm ? "purple" : "green"}">${esc(state)}</span></td><td><div class="actions">${buttons}${exit}</div></td></tr>`;
+                return `<tr><td class="checkcell"><input type="checkbox" class="live-check" value="${esc(x.cedula)}" aria-label="Seleccionar ${esc(x.nombres_apellidos)}"></td><td>${esc(x.cedula)}</td><td>${esc(x.nombres_apellidos)}</td><td>${esc(x.area || "—")}</td><td>${esc(fmt(x.fecha_ingreso))}</td><td><span class="tag ${openMeal ? "orange" : openPerm ? "purple" : "green"}">${esc(state)}</span></td><td><div class="actions">${buttons}${exit}</div></td></tr>`;
               })
               .join("") ||
-            '<tr><td colspan="6">No hay personal con jornadas abiertas.</td></tr>';
+            '<tr><td colspan="7">No hay personal con jornadas abiertas.</td></tr>';
           document
             .querySelectorAll("[data-manual]")
             .forEach(
@@ -670,10 +839,98 @@
                     b.dataset.manual,
                   )),
             );
+          document
+            .querySelectorAll(".live-check")
+            .forEach((c) => (c.onchange = updateSelectedCount));
+          $("selectAllLive").checked = false;
+          updateSelectedCount();
         } catch (e) {
           showMsg($("globalMsg"), e.message, true);
         }
       }
+      function selectedCedulas() {
+        return [...document.querySelectorAll(".live-check:checked")].map(
+          (x) => x.value,
+        );
+      }
+      function updateSelectedCount() {
+        const n = selectedCedulas().length;
+        $("selectedCount").textContent = `${n} seleccionados`;
+        $("bulkCloseBtn").disabled = !n;
+        const all = [...document.querySelectorAll(".live-check")];
+        $("selectAllLive").checked =
+          all.length > 0 && all.every((x) => x.checked);
+      }
+      $("selectAllLive").onchange = () => {
+        document
+          .querySelectorAll(".live-check")
+          .forEach((x) => (x.checked = $("selectAllLive").checked));
+        updateSelectedCount();
+      };
+      $("bulkCloseBtn").onclick = () => {
+        const ids = selectedCedulas();
+        if (!ids.length) return;
+        $("bulkPeople").textContent =
+          `Se intentará cerrar ${ids.length} jornadas con una misma fecha y hora.`;
+        const p = localDateTimeParts();
+        $("bulkDateTime").value = p;
+        $("bulkResults").textContent = "";
+        hideMsg($("bulkMsg"));
+        $("bulkModal").classList.remove("hidden");
+      };
+      $("bulkCancel").onclick = () => $("bulkModal").classList.add("hidden");
+      $("bulkForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const ids = selectedCedulas(),
+          local = $("bulkDateTime").value;
+        if (!ids.length || !local) return;
+        const iso = new Date(local + "-05:00").toISOString();
+        $("bulkSave").disabled = true;
+        $("bulkResults").textContent = "Procesando...";
+        try {
+          const d = await rpc("supervision_cerrar_jornadas_lote", {
+            p_cedulas: ids,
+            p_fecha_hora: iso,
+          });
+          const ok = d.exitosos || [],
+            bad = d.fallidos || [];
+          showMsg(
+            $("bulkMsg"),
+            `Proceso terminado: ${ok.length} cerradas y ${bad.length} con errores.`,
+            bad.length > 0,
+          );
+          $("bulkResults").innerHTML = bad.length
+            ? "<strong>No se cerraron:</strong><ul>" +
+              bad
+                .map((x) => `<li>${esc(x.cedula)}: ${esc(x.mensaje)}</li>`)
+                .join("") +
+              "</ul>"
+            : "<p>Todas las jornadas seleccionadas se cerraron correctamente.</p>";
+          await refreshDashboard();
+        } catch (err) {
+          showMsg(
+            $("bulkMsg"),
+            err.message || "No se pudo ejecutar el cierre masivo.",
+            true,
+          );
+        } finally {
+          $("bulkSave").disabled = false;
+        }
+      };
+      function localDateTimeParts() {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "America/Guayaquil",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        }).formatToParts(new Date());
+        const part = (k) => parts.find((p) => p.type === k).value;
+        return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+      }
+
       async function loadManualCatalogs() {
         const d = await rpc("obtener_catalogos_asistencia");
         manualCatalogs = {
@@ -697,24 +954,9 @@
         $("manualType").innerHTML = list
           .map((v) => `<option value="${v.id}">${esc(v.nombre)}</option>`)
           .join("");
-        const parts = new Intl.DateTimeFormat("en-CA", {
-          timeZone: "America/Guayaquil",
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-          hourCycle: "h23",
-        }).formatToParts(new Date());
-        const part = (k) => parts.find((p) => p.type === k).value;
-        $("manualDateTime").value =
-          `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+        $("manualDateTime").value = localDateTimeParts();
         $("manualModal").classList.remove("hidden");
         hideMsg($("manualMsg"));
-        $("manualModal").scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
       }
       $("manualCancel").onclick = () =>
         $("manualModal").classList.add("hidden");
@@ -756,10 +998,11 @@
               .querySelectorAll(".tab")
               .forEach((x) => x.classList.remove("active"));
             b.classList.add("active");
-            ["live", "reports", "users"].forEach((t) =>
+            ["live", "reports", "numbering", "users"].forEach((t) =>
               $(t + "Section").classList.toggle("hidden", t !== b.dataset.tab),
             );
             if (b.dataset.tab === "users") loadUsers();
+            if (b.dataset.tab === "numbering") loadNumeracion();
           }),
       );
       function dateLocal() {
@@ -773,6 +1016,8 @@
       }
       $("fromDate").value = dateLocal();
       $("toDate").value = dateLocal();
+      $("numFrom").value = "";
+      $("numTo").value = "";
       $("searchBtn").onclick = async () => {
         const from = $("fromDate").value,
           to = $("toDate").value;
@@ -866,6 +1111,32 @@
         const safe = $("fromDate").value + "_a_" + $("toDate").value;
         XLSX.writeFile(wb, `Reporte_Asistencia_${safe}.xlsx`);
       };
+      async function loadNumeracion() {
+        try {
+          const d = await rpc("supervision_numeracion", {
+            p_desde: $("numFrom").value || null,
+            p_hasta: $("numTo").value || null,
+            p_numero: $("numNumber").value.trim() || null,
+            p_estado: $("numState").value || null,
+            p_cedula: $("numCedula").value.trim() || null,
+            p_nombre: $("numName").value.trim() || null,
+            p_area: $("numArea").value.trim() || null,
+          });
+          $("numCount").textContent =
+            `${d.total} registros encontrados${d.total > (d.registros || []).length ? " · mostrando los primeros " + (d.registros || []).length : ""}`;
+          $("numberingBody").innerHTML =
+            (d.registros || [])
+              .map(
+                (x) =>
+                  `<tr><td>${esc(x.id)}</td><td>${esc(fmt(x.fecha_asignacion))}</td><td>${esc(x.numero_asignado)}</td><td><span class="tag ${String(x.estado).toLowerCase() === "asignado" ? "orange" : "green"}">${esc(x.estado)}</span></td><td>${esc(x.cedula)}</td><td>${esc(x.nombres_apellidos || "—")}</td><td>${esc(x.area || "—")}</td><td>${esc(fmt(x.fecha_devolucion))}</td></tr>`,
+              )
+              .join("") ||
+            '<tr><td colspan="8">No hay registros para los filtros indicados.</td></tr>';
+        } catch (e) {
+          showMsg($("globalMsg"), e.message, true);
+        }
+      }
+      $("numSearch").onclick = loadNumeracion;
       async function loadUsers() {
         try {
           const d = await rpc("supervision_listar_usuarios");
