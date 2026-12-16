@@ -291,6 +291,9 @@
         flex-wrap: wrap;
         margin: 12px 0;
       }
+      .livefilters {
+        grid-template-columns: 2fr 1fr auto;
+      }
       .filtergrid {
         display: grid;
         grid-template-columns: repeat(4, minmax(140px, 1fr));
@@ -311,7 +314,8 @@
         margin-top: 5px;
       }
       @media (max-width: 700px) {
-        .filtergrid {
+        .filtergrid,
+        .livefilters {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
       }
@@ -430,6 +434,30 @@
           <p class="muted">
             Muestra las jornadas que todavía no tienen salida registrada.
           </p>
+          <div class="filtergrid livefilters">
+            <div>
+              <label>Buscar personal (nombre o cédula)</label
+              ><input
+                id="liveSearch"
+                type="search"
+                placeholder="Nombre o número de cédula"
+              />
+            </div>
+            <div>
+              <label>Filtrar por área</label
+              ><select id="liveArea">
+                <option value="">Todas las áreas</option>
+              </select>
+            </div>
+            <div style="display: flex; align-items: end">
+              <button class="btn secondary" id="clearLiveFilters" type="button">
+                Limpiar filtros
+              </button>
+            </div>
+          </div>
+          <div class="actions" style="margin: 8px 0">
+            <span class="muted" id="liveCount">0 personas</span>
+          </div>
           <div class="bulkbar">
             <label
               ><input type="checkbox" id="selectAllLive" /> Seleccionar todos
@@ -692,7 +720,8 @@
       let currentProfile = null,
         reportRows = [],
         manualCatalogs = { comidas: [], permisos: [] },
-        liveRows = [];
+        liveRows = [],
+        selectedLive = new Set();
       const $ = (id) => document.getElementById(id);
       function showMsg(el, msg, error = false) {
         el.textContent = msg;
@@ -809,63 +838,113 @@
           $("sIngresos").textContent = d.jornadas_hoy;
           $("sSalidas").textContent = d.salidas_hoy;
           liveRows = d.abiertos || [];
-          $("liveBody").innerHTML =
-            liveRows
-              .map((x) => {
-                const state = String(x.estado_actual);
-                const openMeal = state.startsWith("COMIDA");
-                const openPerm = state.startsWith("PERMISO");
-                const buttons = openMeal
-                  ? `<button class="btn secondary" data-manual="FIN_COMIDA" data-cedula="${esc(x.cedula)}" data-nombre="${esc(x.nombres_apellidos)}">Finalizar comida</button>`
-                  : openPerm
-                    ? `<button class="btn secondary" data-manual="FIN_PERMISO" data-cedula="${esc(x.cedula)}" data-nombre="${esc(x.nombres_apellidos)}">Finalizar permiso</button>`
-                    : `<button class="btn secondary" data-manual="INICIO_COMIDA" data-cedula="${esc(x.cedula)}" data-nombre="${esc(x.nombres_apellidos)}">Iniciar comida</button><button class="btn secondary" data-manual="INICIO_PERMISO" data-cedula="${esc(x.cedula)}" data-nombre="${esc(x.nombres_apellidos)}">Iniciar permiso</button>`;
-                const exit =
-                  openMeal || openPerm
-                    ? ""
-                    : `<button class="btn dark" data-manual="SALIDA" data-cedula="${esc(x.cedula)}" data-nombre="${esc(x.nombres_apellidos)}">Registrar salida</button>`;
-                return `<tr><td class="checkcell"><input type="checkbox" class="live-check" value="${esc(x.cedula)}" aria-label="Seleccionar ${esc(x.nombres_apellidos)}"></td><td>${esc(x.cedula)}</td><td>${esc(x.nombres_apellidos)}</td><td>${esc(x.area || "—")}</td><td>${esc(fmt(x.fecha_ingreso))}</td><td><span class="tag ${openMeal ? "orange" : openPerm ? "purple" : "green"}">${esc(state)}</span></td><td><div class="actions">${buttons}${exit}</div></td></tr>`;
-              })
-              .join("") ||
-            '<tr><td colspan="7">No hay personal con jornadas abiertas.</td></tr>';
-          document
-            .querySelectorAll("[data-manual]")
-            .forEach(
-              (b) =>
-                (b.onclick = () =>
-                  openManual(
-                    b.dataset.cedula,
-                    b.dataset.nombre,
-                    b.dataset.manual,
-                  )),
-            );
-          document
-            .querySelectorAll(".live-check")
-            .forEach((c) => (c.onchange = updateSelectedCount));
-          $("selectAllLive").checked = false;
-          updateSelectedCount();
+          const active = new Set(liveRows.map((x) => String(x.cedula)));
+          selectedLive = new Set(
+            [...selectedLive].filter((c) => active.has(c)),
+          );
+          renderLive();
         } catch (e) {
           showMsg($("globalMsg"), e.message, true);
         }
       }
-      function selectedCedulas() {
-        return [...document.querySelectorAll(".live-check:checked")].map(
-          (x) => x.value,
+      function filteredLiveRows() {
+        const q = $("liveSearch").value.trim().toLocaleLowerCase("es");
+        const area = $("liveArea").value;
+        return liveRows.filter((x) => {
+          const person =
+            `${x.nombres_apellidos || ""} ${x.cedula || ""}`.toLocaleLowerCase(
+              "es",
+            );
+          return (
+            (!q || person.includes(q)) &&
+            (!area || String(x.area || "") === area)
+          );
+        });
+      }
+      function renderLive() {
+        const areas = [
+          ...new Set(
+            liveRows.map((x) => String(x.area || "").trim()).filter(Boolean),
+          ),
+        ].sort((a, b) => a.localeCompare(b, "es"));
+        const current = $("liveArea").value;
+        $("liveArea").innerHTML =
+          '<option value="">Todas las áreas</option>' +
+          areas
+            .map((a) => `<option value="${esc(a)}">${esc(a)}</option>`)
+            .join("");
+        if (areas.includes(current)) $("liveArea").value = current;
+        const rows = filteredLiveRows();
+        $("liveCount").textContent =
+          `Mostrando ${rows.length} de ${liveRows.length} personas en instalaciones · ${areas.length} áreas`;
+        $("liveBody").innerHTML =
+          rows
+            .map((x) => {
+              const state = String(x.estado_actual);
+              const openMeal = state.startsWith("COMIDA");
+              const openPerm = state.startsWith("PERMISO");
+              const buttons = openMeal
+                ? `<button class="btn secondary" data-manual="FIN_COMIDA" data-cedula="${esc(x.cedula)}" data-nombre="${esc(x.nombres_apellidos)}">Finalizar comida</button>`
+                : openPerm
+                  ? `<button class="btn secondary" data-manual="FIN_PERMISO" data-cedula="${esc(x.cedula)}" data-nombre="${esc(x.nombres_apellidos)}">Finalizar permiso</button>`
+                  : `<button class="btn secondary" data-manual="INICIO_COMIDA" data-cedula="${esc(x.cedula)}" data-nombre="${esc(x.nombres_apellidos)}">Iniciar comida</button><button class="btn secondary" data-manual="INICIO_PERMISO" data-cedula="${esc(x.cedula)}" data-nombre="${esc(x.nombres_apellidos)}">Iniciar permiso</button>`;
+              const exit =
+                openMeal || openPerm
+                  ? ""
+                  : `<button class="btn dark" data-manual="SALIDA" data-cedula="${esc(x.cedula)}" data-nombre="${esc(x.nombres_apellidos)}">Registrar salida</button>`;
+              return `<tr><td class="checkcell"><input type="checkbox" class="live-check" value="${esc(x.cedula)}" ${selectedLive.has(String(x.cedula)) ? "checked" : ""} aria-label="Seleccionar ${esc(x.nombres_apellidos)}"></td><td>${esc(x.cedula)}</td><td>${esc(x.nombres_apellidos)}</td><td>${esc(x.area || "—")}</td><td>${esc(fmt(x.fecha_ingreso))}</td><td><span class="tag ${openMeal ? "orange" : openPerm ? "purple" : "green"}">${esc(state)}</span></td><td><div class="actions">${buttons}${exit}</div></td></tr>`;
+            })
+            .join("") ||
+          '<tr><td colspan="7">No hay personal que coincida con los filtros.</td></tr>';
+        document
+          .querySelectorAll("[data-manual]")
+          .forEach(
+            (b) =>
+              (b.onclick = () =>
+                openManual(
+                  b.dataset.cedula,
+                  b.dataset.nombre,
+                  b.dataset.manual,
+                )),
+          );
+        document.querySelectorAll(".live-check").forEach(
+          (c) =>
+            (c.onchange = () => {
+              if (c.checked) selectedLive.add(c.value);
+              else selectedLive.delete(c.value);
+              updateSelectedCount();
+            }),
         );
+        $("selectAllLive").checked =
+          rows.length > 0 &&
+          rows.every((x) => selectedLive.has(String(x.cedula)));
+        updateSelectedCount();
+      }
+      $("liveSearch").addEventListener("input", renderLive);
+      $("liveArea").addEventListener("change", renderLive);
+      $("clearLiveFilters").onclick = () => {
+        $("liveSearch").value = "";
+        $("liveArea").value = "";
+        renderLive();
+      };
+      function selectedCedulas() {
+        return [...selectedLive];
       }
       function updateSelectedCount() {
         const n = selectedCedulas().length;
         $("selectedCount").textContent = `${n} seleccionados`;
         $("bulkCloseBtn").disabled = !n;
-        const all = [...document.querySelectorAll(".live-check")];
+        const visible = filteredLiveRows();
         $("selectAllLive").checked =
-          all.length > 0 && all.every((x) => x.checked);
+          visible.length > 0 &&
+          visible.every((x) => selectedLive.has(String(x.cedula)));
       }
       $("selectAllLive").onchange = () => {
-        document
-          .querySelectorAll(".live-check")
-          .forEach((x) => (x.checked = $("selectAllLive").checked));
-        updateSelectedCount();
+        filteredLiveRows().forEach((x) => {
+          if ($("selectAllLive").checked) selectedLive.add(String(x.cedula));
+          else selectedLive.delete(String(x.cedula));
+        });
+        renderLive();
       };
       $("bulkCloseBtn").onclick = () => {
         const ids = selectedCedulas();
